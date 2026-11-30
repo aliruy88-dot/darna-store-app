@@ -3,6 +3,7 @@ services:
     name: darna-store
     runtime: node
     plan: free
+    region: frankfurt
     buildCommand: corepack enable && pnpm install --frozen-lockfile --prod=false && pnpm db:generate && pnpm build
     startCommand: pnpm --filter @darna/api exec prisma db push --skip-generate && pnpm --filter @darna/api db:seed && node apps/api/dist/src/server.js
     healthCheckPath: /api/health
@@ -23,5 +24,6 @@ services:
 databases:
   - name: darna-db
     plan: free
+    region: frankfurt
     databaseName: darna_store
     user: darna
