@@ -1,0 +1,252 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CUSTOMER
+  ADMIN
+  MODERATOR
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  COD
+  ELECTRONIC
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum PostStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum NotificationType {
+  SYSTEM
+  ORDER
+  COMMUNITY
+}
+
+model User {
+  id                 String          @id @default(cuid())
+  name               String          @db.VarChar(120)
+  email              String          @unique @db.VarChar(255)
+  passwordHash       String
+  phone              String?         @db.VarChar(30)
+  city               String?         @db.VarChar(100)
+  address            String?         @db.Text
+  avatarUrl          String?         @db.VarChar(500)
+  role               Role            @default(CUSTOMER)
+  isActive           Boolean         @default(true)
+  isStoreSeller      Boolean         @default(false)
+  orders             Order[]
+  cart               Cart?
+  posts              CommunityPost[]
+  notifications      Notification[]
+  products           Product[]       @relation("ProductSeller")
+  buyerConversations Conversation[]  @relation("ConversationBuyer")
+  sellerConversations Conversation[] @relation("ConversationSeller")
+  sentMessages       Message[]       @relation("MessageSender")
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  @@index([role])
+  @@index([isStoreSeller])
+}
+
+model Category {
+  id            String    @id @default(cuid())
+  slug          String    @unique @db.VarChar(120)
+  nameAr        String    @db.VarChar(160)
+  nameEn        String    @db.VarChar(160)
+  descriptionAr String?   @db.Text
+  descriptionEn String?   @db.Text
+  image         String?
+  isActive      Boolean   @default(true)
+  products      Product[]
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model Product {
+  id             String      @id @default(cuid())
+  sku            String      @unique @db.VarChar(80)
+  nameAr         String      @db.VarChar(200)
+  nameEn         String      @db.VarChar(200)
+  descriptionAr  String?     @db.Text
+  descriptionEn  String?     @db.Text
+  price          Decimal     @db.Decimal(12, 2)
+  compareAtPrice Decimal?    @db.Decimal(12, 2)
+  stock          Int         @default(0)
+  images         String[]    @default([])
+  categoryId     String
+  category       Category    @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  sellerId       String?
+  seller         User?       @relation("ProductSeller", fields: [sellerId], references: [id], onDelete: SetNull)
+  isActive       Boolean     @default(true)
+  isFeatured     Boolean     @default(false)
+  orderItems     OrderItem[]
+  cartItems      CartItem[]
+  conversations  Conversation[]
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  @@index([categoryId, isActive])
+  @@index([isActive, isFeatured])
+  @@index([price])
+  @@index([sellerId])
+}
+
+model Order {
+  id                String        @id @default(cuid())
+  orderNumber       String        @unique @db.VarChar(32)
+  userId            String
+  user              User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  status            OrderStatus   @default(PENDING)
+  paymentMethod     PaymentMethod
+  paymentStatus     PaymentStatus @default(PENDING)
+  total             Decimal       @db.Decimal(12, 2)
+  shippingAddress   Json
+  notes             String?       @db.Text
+  providerReference String?
+  items             OrderItem[]
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+}
+
+model OrderItem {
+  id        String   @id @default(cuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId String?
+  product   Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  nameAr    String   @db.VarChar(200)
+  nameEn    String   @db.VarChar(200)
+  image     String?
+  unitPrice Decimal  @db.Decimal(12, 2)
+  quantity  Int
+  subtotal  Decimal  @db.Decimal(12, 2)
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+model CommunityPost {
+  id              String      @id @default(cuid())
+  userId          String
+  user            User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  titleAr         String      @db.VarChar(200)
+  titleEn         String      @db.VarChar(200)
+  contentAr       String      @db.Text
+  contentEn       String      @db.Text
+  status          PostStatus  @default(PENDING)
+  rejectionReason String?     @db.Text
+  images          PostImage[]
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
+}
+
+model PostImage {
+  id        String        @id @default(cuid())
+  postId    String
+  post      CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  url       String        @db.VarChar(500)
+  createdAt DateTime      @default(now())
+
+  @@index([postId])
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      NotificationType @default(SYSTEM)
+  titleAr   String           @db.VarChar(200)
+  titleEn   String           @db.VarChar(200)
+  messageAr String           @db.Text
+  messageEn String           @db.Text
+  isRead    Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  @@index([userId, isRead, createdAt])
+}
+
+model Cart {
+  id        String     @id @default(cuid())
+  userId    String     @unique
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items     CartItem[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+}
+
+model CartItem {
+  id        String   @id @default(cuid())
+  cartId    String
+  cart      Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  quantity  Int      @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([cartId, productId])
+  @@index([productId])
+}
+
+model Conversation {
+  id        String    @id @default(cuid())
+  buyerId   String
+  sellerId  String
+  productId String?
+  buyer     User      @relation("ConversationBuyer", fields: [buyerId], references: [id], onDelete: Cascade)
+  seller    User      @relation("ConversationSeller", fields: [sellerId], references: [id], onDelete: Cascade)
+  product   Product?  @relation(fields: [productId], references: [id], onDelete: SetNull)
+  messages  Message[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@unique([buyerId, sellerId, productId])
+  @@index([buyerId, updatedAt])
+  @@index([sellerId, updatedAt])
+  @@index([productId])
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  senderId       String
+  text           String?      @db.Text
+  imageUrl       String?      @db.VarChar(500)
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender         User         @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId, createdAt])
+  @@index([senderId])
+}

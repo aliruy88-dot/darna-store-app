@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: darna-store
+    runtime: node
+    plan: free
+    buildCommand: corepack enable && pnpm install --frozen-lockfile --prod=false && pnpm db:generate && pnpm build
+    startCommand: pnpm --filter @darna/api exec prisma db push --skip-generate && pnpm --filter @darna/api db:seed && node apps/api/dist/src/server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: darna-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: RATE_LIMIT_MAX
+        value: 2000
+
+databases:
+  - name: darna-db
+    plan: free
+    databaseName: darna_store
+    user: darna

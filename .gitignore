@@ -1,0 +1,11 @@
+node_modules
+.pnpm-store
+.env
+.env.local
+*.log
+dist
+coverage
+apps/api/prisma/migrations
+apps/api/public/uploads/*
+!apps/api/public/uploads/.gitkeep
+.DS_Store
